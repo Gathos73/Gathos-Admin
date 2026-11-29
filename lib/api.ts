@@ -108,7 +108,7 @@ function redirectUnauthorized(): void {
 
 export { clearRequestCache } from "./request-cache";
 
-async function apiFetch<T>(path: string, init: RequestInit = {}, force = false): Promise<T> {
+export async function apiFetch<T>(path: string, init: RequestInit = {}, force = false): Promise<T> {
   const method = (init.method ?? "GET").toUpperCase();
   if (method === "GET" && typeof window !== "undefined") {
     return cachedRequest(

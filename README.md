@@ -253,3 +253,22 @@ Deploy the matching backend with this admin version. Combined criteria use the
 `filters` JSON query parameter; the backend validates public columns and values
 and applies all predicates before counts and pagination. Legacy single-filter
 and generation filter URLs remain supported. No database migration is needed.
+
+## Customer offers
+
+**Offers** (`/offers`) creates recipient-specific percentage coupons for one or
+multiple paid plans. Save a personalized email draft, review its exact preview,
+prepare the Dodo coupon, then send or copy the redemption link. Delivery status,
+resend and withdrawal are available from the same screen. No customer account
+is required when the admin creates the offer.
+
+**Offers → Sales campaigns** adds CSV imports (up to 1,000 rows), editable
+personalized templates and exact previews. Launch creates one coupon/link per
+customer and queues email. Track attempts, next retry, mail-server acceptance,
+skipped opt-outs and payment-confirmed redemption. Pause/resume and Retry failures
+continue pending work without resending successful recipients. Templates lock
+after launch; SMTP acceptance does not measure inbox delivery or opens.
+
+Deploy with backend migrations through `0043_offer_campaigns`, the matching
+dashboard, and the backend's enabled background jobs for durable batch processing.
+See [deployment and recovery notes](../backend/docs/customer-offers.md).
