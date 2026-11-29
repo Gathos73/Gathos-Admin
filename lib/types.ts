@@ -48,6 +48,8 @@ export interface ResourceField {
   name: string;
   label: string;
   kind: FieldKind;
+  /** Conditional collapsible group controlled by a boolean field. */
+  section?: { label: string; enabledBy: string };
   required?: boolean;
   nullable?: boolean;
   createOnly?: boolean;

@@ -6376,3 +6376,7 @@ button:disabled {
 .resource-filter-tab:hover { background: var(--surface-muted); }
 .resource-filter-tab:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: -2px; }
 .resource-filter-toggle { flex-shrink: 0; }
+
+.record-form-section { grid-column: 1 / -1; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.record-form-section > summary { padding: 16px 20px; cursor: pointer; font-weight: 600; font-size: 14px; }
+.record-form-section > .form-grid { padding: 4px 20px 20px; }
