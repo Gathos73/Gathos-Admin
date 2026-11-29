@@ -41,6 +41,7 @@ type NavItem = {
 };
 
 const NAV_ITEMS: NavItem[] = [
+  { href: "/offers", label: "Offers", description: "Create customer coupons and personalized invitations", icon: MailIcon, keywords: "discount coupon offer email redeem billing" },
   { href: "/blog", label: "Blog", description: "Write, review and publish articles", icon: MailIcon, keywords: "blog posts content publishing" },
   { href: "/seo", label: "SEO pages", description: "Edit comparison, workflow and marketing pages", icon: SearchIcon, keywords: "seo content comparisons workflow voice industry" },
   { href: "/generation-diagnostics", label: "Generation errors", description: "Inspect private failure history and stack traces", icon: GpuIcon, keywords: "debugging errors diagnostics generations" },

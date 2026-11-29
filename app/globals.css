@@ -6380,3 +6380,20 @@ button:disabled {
 .record-form-section { grid-column: 1 / -1; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
 .record-form-section > summary { padding: 16px 20px; cursor: pointer; font-weight: 600; font-size: 14px; }
 .record-form-section > .form-grid { padding: 4px 20px 20px; }
+
+.offers-page .offer-form { display: grid; gap: 20px; }
+.offers-page .offer-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.offers-page label:not(.offer-plan) { display: grid; gap: 7px; font-size: 13px; font-weight: 600; }
+.offers-page input:not([type=checkbox]), .offers-page textarea { width: 100%; padding: 11px 12px; border: 1px solid var(--border, #ddd); border-radius: 8px; background: var(--surface, #fff); color: inherit; font: inherit; }
+.offers-page fieldset { border: 1px solid var(--border, #ddd); border-radius: 8px; padding: 16px; }
+.offers-page .offer-plan { display: flex; align-items: center; gap: 10px; margin: 10px 0; font-size: 13px; }
+.offers-page .offer-email-preview { width: 100%; height: 570px; border: 1px solid var(--border, #ddd); border-radius: 10px; margin: 12px 0 20px; background: white; }
+@media (max-width: 650px) { .offers-page .offer-fields { grid-template-columns: 1fr; } .offers-page .dialog-actions { flex-wrap: wrap; } }
+
+.campaign-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(95px, 1fr)); gap: 10px; margin: 20px 0; }
+.campaign-totals > div { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--border, #ddd); border-radius: 10px; }
+.campaign-totals span { font-size: 12px; text-transform: capitalize; }
+.campaign-totals strong { font-size: 25px; }
+.campaign-import { display: grid; gap: 16px; }
+.offers-page select { padding: 10px; border: 1px solid var(--border, #ddd); border-radius: 8px; color: inherit; background: white; max-width: 100%; }
+.offers-page code { overflow-wrap: anywhere; }
