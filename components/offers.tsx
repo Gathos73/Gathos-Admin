@@ -55,7 +55,7 @@ export function Offers() {
       });
       requestId.current = ""; setCreating(false); await load();
       setSelected(offer); setPreview(await offerApi<OfferPreview>(`/${offer.id}/preview`));
-      setNotice("Draft saved. Review the email, then prepare the coupon and send.");
+      setNotice("Draft saved. Review the email, then send. The coupon is created automatically when sending.");
     } catch (cause) { setError(failureMessage(cause)); }
     finally { setBusy(false); }
   }
@@ -71,7 +71,7 @@ export function Offers() {
     } catch (cause) { setError(failureMessage(cause)); }
     finally { setBusy(false); }
   }
-  async function action(kind: "prepare" | "send" | "revoke") {
+  async function action(kind: "send" | "revoke") {
     if (!selected) return;
     setBusy(true); setError(""); setNotice("");
     try {
@@ -81,7 +81,7 @@ export function Offers() {
       await offerApi(`/${selected.id}/${kind}`, kind === "send" ? { request_id: sendRequest.current!.requestId } : {});
       if (kind === "send") sendRequest.current = null;
       setSelected(await offerApi<Offer>(`/${selected.id}`)); await load();
-      setNotice(kind === "send" ? "Email queued. Delivery failures will retry automatically." : kind === "prepare" ? "Coupon created in Dodo." : "Offer withdrawn.");
+      setNotice(kind === "send" ? "Coupon ready and email queued. Delivery failures will retry automatically." : "Offer withdrawn.");
     } catch (cause) { setError(failureMessage(cause)); }
     finally { setBusy(false); }
   }
@@ -121,8 +121,7 @@ export function Offers() {
       <div className="dialog-actions">
         {available && selected.email_status === "not_sent" && <button className="button" disabled={busy || editingEmail} onClick={() => setEditingEmail(true)}>Edit personal message</button>}
         <button className="button" disabled={busy || editingEmail || !selected.coupon_ready} onClick={() => { void navigator.clipboard.writeText(preview.url).then(() => setNotice("Redemption link copied.")).catch(() => setError("Could not copy the link.")); }}>Copy redemption link</button>
-        {!selected.coupon_ready && available && <button className="button button--primary" disabled={busy} onClick={() => void action("prepare")}>Create coupon in Dodo</button>}
-        {available && selected.coupon_ready && <button className="button button--primary" disabled={busy || editingEmail || ["pending", "sending"].includes(selected.email_status)} onClick={() => void action("send")}>{selected.sent_at ? "Resend email" : "Send email"}</button>}
+        {available && <button className="button button--primary" disabled={busy || editingEmail || ["pending", "sending"].includes(selected.email_status)} onClick={() => void action("send")}>{selected.sent_at ? "Resend email" : "Send email"}</button>}
         {available && <button className="button button--danger" disabled={busy} onClick={() => void action("revoke")}>Withdraw offer</button>}
       </div>
     </section>}

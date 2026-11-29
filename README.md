@@ -258,7 +258,8 @@ and generation filter URLs remain supported. No database migration is needed.
 
 **Offers** (`/offers`) creates recipient-specific percentage coupons for one or
 multiple paid plans. Save a personalized email draft, review its exact preview,
-prepare the Dodo coupon, then send or copy the redemption link. Delivery status,
+then send. Sending automatically creates or recovers the Dodo coupon before
+queueing the email. The redemption link can then be copied. Delivery status,
 resend and withdrawal are available from the same screen. No customer account
 is required when the admin creates the offer.
 
