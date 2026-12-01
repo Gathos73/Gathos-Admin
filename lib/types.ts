@@ -36,6 +36,7 @@ export type FieldKind =
   | "boolean"
   | "select"
   | "textarea"
+  | "markdown"
   | "json"
   | "datetime";
 

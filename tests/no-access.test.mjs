@@ -44,6 +44,7 @@ test('No access is selectable without a free catalog row and submits access remo
     '../lib/readonly-fields': { readOnlyFields: () => [] },
     './readonly-item-list': { ReadOnlyItemList: 'ReadOnlyItemList', selectedItemsFromRecord: () => [] },
     './relation-field': { RelationField: 'RelationField' },
+    './markdown-field': { MarkdownField: 'MarkdownField' },
   });
   let submitted;
   const render = () => {

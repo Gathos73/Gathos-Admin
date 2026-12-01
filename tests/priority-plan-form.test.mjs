@@ -29,6 +29,7 @@ async function form(mode, initialRecord) {
       return [slots[index], value => { slots[index] = typeof value === 'function' ? value(slots[index]) : value; }];
     } },
     '../lib/readonly-fields': {}, './readonly-item-list': {}, './relation-field': { RelationField: 'RelationField' },
+    './markdown-field': { MarkdownField: 'MarkdownField' },
   });
   const submissions = [];
   const render = () => { cursor = 0; return RecordForm({ config: CATALOG_CONFIGS.plans, mode, initialRecord,
@@ -41,6 +42,20 @@ async function form(mode, initialRecord) {
   const submit = async () => { await render().props.onSubmit({ preventDefault() {} }); };
   return { render, change, submit, submissions };
 }
+
+test('plan description Markdown survives edits verbatim and empty descriptions become null', async () => {
+  const editor = await form('edit', { id: 'plan', code: 'pro', display_name: 'Pro', price_minor: 1900,
+    currency: 'USD', billing_interval: 'month', description: 'Existing text' });
+  const markdown = '    code sample\n\n**Bold**  \nSecond line\n\n- Feature';
+  const field = find(editor.render(), node => node.type === 'MarkdownField');
+  assert.equal(field.props.value, 'Existing text');
+  field.props.onChange(markdown);
+  await editor.submit();
+  assert.equal(editor.submissions.at(-1).description, markdown);
+  find(editor.render(), node => node.type === 'MarkdownField').props.onChange('   \n');
+  await editor.submit();
+  assert.equal(editor.submissions.at(-1).description, null);
+});
 
 test('create form hides priority fields by default, validates enabled configuration and submits full price', async () => {
   const editor = await form('create');

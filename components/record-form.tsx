@@ -4,6 +4,7 @@ import { Fragment, type FormEvent, type ReactNode, useMemo, useState } from "rea
 import { readOnlyFields } from "../lib/readonly-fields";
 import { ReadOnlyItemList, selectedItemsFromRecord } from "./readonly-item-list";
 import { RelationField } from "./relation-field";
+import { MarkdownField } from "./markdown-field";
 
 import type {
   JsonObject,
@@ -43,9 +44,9 @@ function fieldPayloadValue(
   value: FormValue,
 ): { value?: JsonValue; error?: string } {
   if (field.kind === "boolean") return { value: Boolean(value) };
-  const raw = field.kind === "password" ? String(value) : String(value).trim();
+  const raw = field.kind === "password" || field.kind === "markdown" ? String(value) : String(value).trim();
 
-  if (!raw) {
+  if (!raw || (field.kind === "markdown" && !raw.trim())) {
     if (field.required) return { error: `${field.label} is required.` };
     return field.nullable ? { value: null } : {};
   }
@@ -214,7 +215,7 @@ export function RecordForm({
       ? <span className="form-field-requirement"> ({field.required ? "Required" : "Optional"})</span>
       : null;
 
-    const FieldWrapper = field.kind === "relations" ? "div" : "label";
+    const FieldWrapper = field.kind === "relations" || field.kind === "markdown" ? "div" : "label";
 
     return (
       <FieldWrapper
@@ -279,6 +280,11 @@ export function RecordForm({
             ))}
           </select>
         ) : null}
+
+        {field.kind === "markdown" ? <MarkdownField name={field.name} label={field.label}
+          value={String(values[field.name] ?? "")} onChange={value => updateValue(field.name, value)}
+          disabled={Boolean(disabled)} readOnly={readOnly} required={field.required}
+          placeholder={field.placeholder} describedBy={describedBy} invalid={Boolean(error)} /> : null}
 
         {field.kind === "textarea" || field.kind === "json" ? (
           <textarea

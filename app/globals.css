@@ -1,3 +1,5 @@
+@import "./plan-description.css";
+
 :root {
   --accent: #02492a;
   --accent-dark: #078a52;
@@ -1840,11 +1842,19 @@ button:disabled {
 }
 
 .form-field--textarea,
+.form-field--markdown,
 .form-field--json,
 .form-field--boolean,
 .form-field--relations {
   grid-column: 1 / -1;
 }
+
+.markdown-field { min-width: 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.markdown-field-toolbar { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; border-bottom: 1px solid var(--border); }
+.markdown-field-toolbar .button { min-height: 30px; padding: 4px 9px; font-size: 12px; }
+.markdown-field-toolbar [aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.markdown-field textarea { display: block; width: 100%; border: 0; border-radius: 0; font-family: ui-monospace, monospace; }
+.markdown-field-preview { min-height: 190px; padding: 14px; }
 
 .form-label {
   color: #4f5260;
