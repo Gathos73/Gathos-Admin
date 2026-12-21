@@ -192,3 +192,84 @@ Set server-only `COOKIE_PREFIX` to the same value as the backend (for example
 `dev_`) when environments share a parent domain. The default empty prefix
 preserves existing cookies. Keep session signing secrets separate between
 environments. The dashboard referral route also accepts `COOKIE_DOMAIN`.
+
+## Blog and SEO publishing
+
+**Blog** (`/blog`) and **SEO pages** (`/seo`) manage articles, comparisons,
+workflow pages, agent pages, alternatives, industry pages, and voice/language
+pages through `/api/admin/content*`. Open a record to edit its content and SEO
+metadata, use the block/form editor or JSON view, and save a working draft.
+Saving a published page leaves its current public version unchanged. **Publish**
+validates and replaces the public version; **Archive / unpublish** takes it offline.
+The last ten published versions can be restored into the editor.
+
+**Preview saved draft** opens the actual landing template using a signed,
+five-minute preview link. Save unsaved edits before previewing. Backend `SITE_URL`
+must point to the deployed landing renderer; a static-only landing deployment
+cannot render these previews. Publication and archive changes reach public caches
+within a minute. Concurrent saves produce a conflict instead of overwriting edits.
+
+New blog posts can be written manually. New SEO pages start with a reference
+structure that must be reviewed and rewritten before publication. Migrated JSX
+blogs use editable HTML to preserve their custom layouts; clear the HTML body to
+replace it with typed section blocks. Unsafe HTML is removed by the backend.
+
+AI generation is available for blogs, comparisons and workflow pages. The admin
+submits a background job and polls its status, avoiding the BFF's 30-second timeout.
+The backend requires `GEMINI_API_KEY`. Jobs and resulting drafts are persisted;
+an interrupted worker is reported as failed after five minutes. Check the content
+list before retrying an interrupted job. Generation does not publish automatically.
+
+Deploy the matching backend and landing changes before enabling this interface.
+The backend imports the packaged legacy content on startup; no legacy Node server,
+Supabase frontend credentials, or additional database tables are needed.
+
+## Record search and filters
+
+Record lists use a submitted search bar (`Enter` or the search icon; `/` focuses
+search), quick filter tabs, and a right-hand Filters panel. Panel changes and
+Reset stay local until **Apply filters**. Closing the panel discards its draft.
+Quick tabs and **Clear all** apply immediately. Applying resets pagination,
+retains sorting, and updates the URL without a server navigation. Search and
+filters remain combined while paging or sorting. Filter option catalogs load
+with the page; editing controls and opening the panel do not fetch records.
+
+Resources and Accounts & access also include creation-date ranges in local time
+(the upper bound is exclusive), plus category-specific filters:
+
+- Plans: visibility, priority support, billing interval, availability.
+- Subscriptions: status, plan, source.
+- Products: availability, user retries.
+- Generations: status, product, plan.
+- Users: plan, superuser, suspension, complimentary access.
+- API keys: owner ID, product type, active status.
+- Priority support: status, product, owner ID.
+
+Plans opens with Availability set to Available (non-retired). Choosing All or
+Retired explicitly overrides that default, including when sharing or reloading
+the resulting URL. Navigating back to `/plans` restores the default.
+
+Deploy the matching backend with this admin version. Combined criteria use the
+`filters` JSON query parameter; the backend validates public columns and values
+and applies all predicates before counts and pagination. Legacy single-filter
+and generation filter URLs remain supported. No database migration is needed.
+
+## Customer offers
+
+**Offers** (`/offers`) creates recipient-specific percentage coupons for one or
+multiple paid plans. Save a personalized email draft, review its exact preview,
+then send. Sending automatically creates or recovers the Dodo coupon before
+queueing the email. The redemption link can then be copied. Delivery status,
+resend and withdrawal are available from the same screen. No customer account
+is required when the admin creates the offer.
+
+**Offers → Sales campaigns** adds CSV imports (up to 1,000 rows), editable
+personalized templates and exact previews. Launch creates one coupon/link per
+customer and queues email. Track attempts, next retry, mail-server acceptance,
+skipped opt-outs and payment-confirmed redemption. Pause/resume and Retry failures
+continue pending work without resending successful recipients. Templates lock
+after launch; SMTP acceptance does not measure inbox delivery or opens.
+
+Deploy with backend migrations through `0043_offer_campaigns`, the matching
+dashboard, and the backend's enabled background jobs for durable batch processing.
+See [deployment and recovery notes](../backend/docs/customer-offers.md).

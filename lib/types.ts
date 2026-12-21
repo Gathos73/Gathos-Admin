@@ -36,6 +36,7 @@ export type FieldKind =
   | "boolean"
   | "select"
   | "textarea"
+  | "markdown"
   | "json"
   | "datetime";
 
@@ -48,6 +49,8 @@ export interface ResourceField {
   name: string;
   label: string;
   kind: FieldKind;
+  /** Conditional collapsible group controlled by a boolean field. */
+  section?: { label: string; enabledBy: string };
   required?: boolean;
   nullable?: boolean;
   createOnly?: boolean;
@@ -60,6 +63,7 @@ export interface ResourceField {
   integer?: boolean;
   minLength?: number;
   maxLength?: number;
+  valuePreview?: { prefix: string; suffix: string };
   /** Confirm another field without including this value in the request. */
   confirms?: string;
   step?: number;
@@ -124,6 +128,8 @@ export interface ResourceConfig {
   primaryKey: string;
   defaultOrder: string;
   defaultDescending: boolean;
+  /** Applied on list entry when the URL has no explicit filters parameter. */
+  defaultFilters?: Record<string, string>;
   /** Django-style list_display: reorder, add, or remove descriptors here. */
   listDisplay: ResourceColumn[];
   /** Optional Django-style detail field order; unspecified record fields follow it. */
@@ -147,6 +153,7 @@ export interface ResourceQuery {
   descending: boolean;
   search?: string;
   searchField?: string;
+  filters?: Record<string, string>;
   filterBy?: string;
   filterValue?: string;
   plan?: string;

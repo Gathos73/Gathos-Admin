@@ -29,6 +29,7 @@ export const DEBUGGING_CONFIGS = {
     description: "Inspect checkout sessions and edit diagnostic notes.",
     primaryKey: "id", defaultOrder: "created_at", defaultDescending: true,
     listDisplay: [
+      { name: "priority_plan", label: "Priority plan", kind: "boolean", sortable: true },
       { name: "customer_email_snapshot", label: "Customer email snapshot", kind: "text", sortable: true },
       { name: "provider_payment_id", label: "Provider payment id", kind: "text", sortable: true },
       { name: "status", label: "Status", kind: "status", sortable: true },

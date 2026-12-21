@@ -1,9 +1,10 @@
 "use client";
 
-import { type FormEvent, type ReactNode, useMemo, useState } from "react";
+import { Fragment, type FormEvent, type ReactNode, useMemo, useState } from "react";
 import { readOnlyFields } from "../lib/readonly-fields";
 import { ReadOnlyItemList, selectedItemsFromRecord } from "./readonly-item-list";
 import { RelationField } from "./relation-field";
+import { MarkdownField } from "./markdown-field";
 
 import type {
   JsonObject,
@@ -43,9 +44,9 @@ function fieldPayloadValue(
   value: FormValue,
 ): { value?: JsonValue; error?: string } {
   if (field.kind === "boolean") return { value: Boolean(value) };
-  const raw = field.kind === "password" ? String(value) : String(value).trim();
+  const raw = field.kind === "password" || field.kind === "markdown" ? String(value) : String(value).trim();
 
-  if (!raw) {
+  if (!raw || (field.kind === "markdown" && !raw.trim())) {
     if (field.required) return { error: `${field.label} is required.` };
     return field.nullable ? { value: null } : {};
   }
@@ -94,6 +95,8 @@ function fieldPayloadValue(
 }
 
 function readOnlyRelationLabel(field: ResourceField, record: ResourceRecord | undefined, value: string): string {
+  const option = field.options?.find((option) => option.value === value);
+  if (option) return option.label;
   // Names for referenced rows ship with the record (e.g. product_id -> product_name).
   const base = field.name.replace(/_id$/, "");
   const name = record?.[`${base}_name`];
@@ -154,6 +157,7 @@ export function RecordForm({
     const nextErrors: Record<string, string> = {};
 
     for (const field of visibleFields) {
+      if (field.section && !values[field.section.enabledBy]) continue;
       if (mode === "edit" && field.immutableOnEdit) continue;
       const parsed = fieldPayloadValue(field, values[field.name] ?? "");
       if (field.confirms) {
@@ -201,6 +205,145 @@ export function RecordForm({
     await onSubmit(payload);
   };
 
+  const renderField = (field: ResourceField) => {
+    const error = errors[field.name];
+    const errorId = `${field.name}-error`;
+    const helpId = `${field.name}-help`;
+    const disabled = readOnly || (mode === "edit" && field.immutableOnEdit);
+    const describedBy = error ? errorId : field.help ? helpId : undefined;
+    const requirement = !readOnly && config.key === "plans"
+      ? <span className="form-field-requirement"> ({field.required ? "Required" : "Optional"})</span>
+      : null;
+
+    const FieldWrapper = field.kind === "relations" || field.kind === "markdown" ? "div" : "label";
+
+    return (
+      <FieldWrapper
+        className={`form-field form-field--${field.kind}${error ? " form-field--error" : ""}`}
+        key={field.name}
+      >
+        {field.kind === "boolean" ? (
+          <span className="checkbox-field">
+            <input
+              checked={Boolean(values[field.name])}
+              disabled={disabled}
+              name={field.name}
+              onChange={(event) =>
+                updateValue(field.name, event.target.checked)
+              }
+              type="checkbox"
+            />
+            <span>{field.label}{requirement}</span>
+          </span>
+        ) : (
+          <span className="form-label">
+            {field.label}
+            {requirement || (field.required ? <span aria-hidden="true"> *</span> : null)}
+          </span>
+        )}
+
+        {readOnly && field.kind === "relations" ? (
+          <ReadOnlyItemList items={selectedItemsFromRecord(initialRecord, String(values[field.name] ?? ""))} />
+        ) : null}
+
+        {readOnly && field.kind === "relation" ? (
+          <input
+            disabled
+            name={field.name}
+            readOnly
+            value={readOnlyRelationLabel(field, initialRecord, String(values[field.name] ?? ""))}
+          />
+        ) : null}
+
+        {!readOnly && (field.kind === "relation" || field.kind === "relations") ? (
+          <RelationField field={field} value={String(values[field.name] ?? "")} disabled={Boolean(disabled)}
+            onChange={(value) => updateValue(field.name, value)} />
+        ) : null}
+
+        {field.kind === "select" ? (
+          <select
+            aria-describedby={describedBy}
+            aria-invalid={Boolean(error)}
+            disabled={disabled}
+            name={field.name}
+            onChange={(event) =>
+              updateValue(field.name, event.target.value)
+            }
+            required={field.required}
+            value={String(values[field.name] ?? "")}
+          >
+            {field.nullable || !field.required ? <option value="">None</option> : null}
+            {field.options?.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        ) : null}
+
+        {field.kind === "markdown" ? <MarkdownField name={field.name} label={field.label}
+          value={String(values[field.name] ?? "")} onChange={value => updateValue(field.name, value)}
+          disabled={Boolean(disabled)} readOnly={readOnly} required={field.required}
+          placeholder={field.placeholder} describedBy={describedBy} invalid={Boolean(error)} /> : null}
+
+        {field.kind === "textarea" || field.kind === "json" ? (
+          <textarea
+            aria-describedby={describedBy}
+            aria-invalid={Boolean(error)}
+            className={field.kind === "json" ? "json-input" : undefined}
+            disabled={disabled}
+            name={field.name}
+            onChange={(event) =>
+              updateValue(field.name, event.target.value)
+            }
+            placeholder={field.placeholder}
+            required={field.required}
+            rows={field.kind === "json" ? 9 : 4}
+            value={String(values[field.name] ?? "")}
+          />
+        ) : null}
+
+        {["text", "email", "password", "number", "datetime"].includes(field.kind) ? (
+          <input
+            autoComplete={field.kind === "password" ? "new-password" : undefined}
+            aria-describedby={describedBy}
+            aria-invalid={Boolean(error)}
+            disabled={disabled}
+            min={field.min}
+            max={field.max}
+            minLength={field.minLength}
+            maxLength={field.maxLength}
+            name={field.name}
+            onChange={(event) =>
+              updateValue(field.name, event.target.value)
+            }
+            placeholder={field.placeholder}
+            required={field.required}
+            step={field.step}
+            type={field.kind === "datetime" ? "datetime-local" : field.kind}
+            value={String(values[field.name] ?? "")}
+          />
+        ) : null}
+
+        {field.valuePreview ? (
+          <span className="form-help">
+            Key prefix <code>{field.valuePreview.prefix}{String(values[field.name] || "…")}{field.valuePreview.suffix}</code>
+          </span>
+        ) : null}
+        {field.help ? (
+          <span className="form-help" id={helpId}>
+            {field.help}
+          </span>
+        ) : null}
+        {error ? (
+          <span className="form-error" id={errorId} role="alert">
+            {error}
+          </span>
+        ) : null}
+      </FieldWrapper>
+    );
+  };
+
   return (
     <form className={`record-form${readOnly ? " record-form--readonly" : ""}`} noValidate onSubmit={handleSubmit}>
       {errors.__form ? (
@@ -210,133 +353,15 @@ export function RecordForm({
       ) : null}
       <fieldset disabled={submitting || readOnly}>
         <div className="form-grid">
-          {visibleFields.map((field) => {
-            const error = errors[field.name];
-            const errorId = `${field.name}-error`;
-            const helpId = `${field.name}-help`;
-            const disabled = readOnly || (mode === "edit" && field.immutableOnEdit);
-            const describedBy = error ? errorId : field.help ? helpId : undefined;
-            const requirement = !readOnly && config.key === "plans"
-              ? <span className="form-field-requirement"> ({field.required ? "Required" : "Optional"})</span>
-              : null;
-
-            const FieldWrapper = field.kind === "relations" ? "div" : "label";
-
-            return (
-              <FieldWrapper
-                className={`form-field form-field--${field.kind}${error ? " form-field--error" : ""}`}
-                key={field.name}
-              >
-                {field.kind === "boolean" ? (
-                  <span className="checkbox-field">
-                    <input
-                      checked={Boolean(values[field.name])}
-                      disabled={disabled}
-                      name={field.name}
-                      onChange={(event) =>
-                        updateValue(field.name, event.target.checked)
-                      }
-                      type="checkbox"
-                    />
-                    <span>{field.label}{requirement}</span>
-                  </span>
-                ) : (
-                  <span className="form-label">
-                    {field.label}
-                    {requirement || (field.required ? <span aria-hidden="true"> *</span> : null)}
-                  </span>
-                )}
-
-                {readOnly && field.kind === "relations" ? (
-                  <ReadOnlyItemList items={selectedItemsFromRecord(initialRecord, String(values[field.name] ?? ""))} />
-                ) : null}
-
-                {readOnly && field.kind === "relation" ? (
-                  <input
-                    disabled
-                    name={field.name}
-                    readOnly
-                    value={readOnlyRelationLabel(field, initialRecord, String(values[field.name] ?? ""))}
-                  />
-                ) : null}
-
-                {!readOnly && (field.kind === "relation" || field.kind === "relations") ? (
-                  <RelationField field={field} value={String(values[field.name] ?? "")} disabled={Boolean(disabled)}
-                    onChange={(value) => updateValue(field.name, value)} />
-                ) : null}
-
-                {field.kind === "select" ? (
-                  <select
-                    aria-describedby={describedBy}
-                    aria-invalid={Boolean(error)}
-                    disabled={disabled}
-                    name={field.name}
-                    onChange={(event) =>
-                      updateValue(field.name, event.target.value)
-                    }
-                    required={field.required}
-                    value={String(values[field.name] ?? "")}
-                  >
-                    {field.nullable || !field.required ? <option value="">None</option> : null}
-                    {field.options?.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                ) : null}
-
-                {field.kind === "textarea" || field.kind === "json" ? (
-                  <textarea
-                    aria-describedby={describedBy}
-                    aria-invalid={Boolean(error)}
-                    className={field.kind === "json" ? "json-input" : undefined}
-                    disabled={disabled}
-                    name={field.name}
-                    onChange={(event) =>
-                      updateValue(field.name, event.target.value)
-                    }
-                    placeholder={field.placeholder}
-                    required={field.required}
-                    rows={field.kind === "json" ? 9 : 4}
-                    value={String(values[field.name] ?? "")}
-                  />
-                ) : null}
-
-                {["text", "email", "password", "number", "datetime"].includes(field.kind) ? (
-                  <input
-                    autoComplete={field.kind === "password" ? "new-password" : undefined}
-                    aria-describedby={describedBy}
-                    aria-invalid={Boolean(error)}
-                    disabled={disabled}
-                    min={field.min}
-                    max={field.max}
-                    minLength={field.minLength}
-                    maxLength={field.maxLength}
-                    name={field.name}
-                    onChange={(event) =>
-                      updateValue(field.name, event.target.value)
-                    }
-                    placeholder={field.placeholder}
-                    required={field.required}
-                    step={field.step}
-                    type={field.kind === "datetime" ? "datetime-local" : field.kind}
-                    value={String(values[field.name] ?? "")}
-                  />
-                ) : null}
-
-                {field.help ? (
-                  <span className="form-help" id={helpId}>
-                    {field.help}
-                  </span>
-                ) : null}
-                {error ? (
-                  <span className="form-error" id={errorId} role="alert">
-                    {error}
-                  </span>
-                ) : null}
-              </FieldWrapper>
-            );
+          {visibleFields.filter((field) => !field.section).map((field) => {
+            const sectionFields = visibleFields.filter((entry) => entry.section?.enabledBy === field.name);
+            return <Fragment key={field.name}>
+              {renderField(field)}
+              {sectionFields.length > 0 && Boolean(values[field.name]) && <details className="record-form-section" open>
+                <summary>{sectionFields[0].section?.label}</summary>
+                <div className="form-grid">{sectionFields.map(renderField)}</div>
+              </details>}
+            </Fragment>;
           })}
         </div>
       </fieldset>

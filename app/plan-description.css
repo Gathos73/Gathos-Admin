@@ -1,0 +1,29 @@
+/* Keep identical in admin and landing: Markdown content, not card chrome. */
+.plan-description { min-width: 0; max-width: 100%; overflow-wrap: anywhere; font-size: 0.95rem; line-height: 1.65; }
+.plan-description p { margin: 0 0 0.75em; }
+.plan-description h1, .plan-description h2, .plan-description h3,
+.plan-description h4, .plan-description h5, .plan-description h6 { margin: 1em 0 0.5em; font-size: 1.1em; line-height: 1.35; font-weight: 700; letter-spacing: normal; }
+.plan-description h1 { font-size: 1.3em; }
+.plan-description h2 { font-size: 1.2em; }
+.plan-description ul, .plan-description ol { margin: 0.75em 0; padding-left: 1.5em; }
+.plan-description ul { list-style: disc; }
+.plan-description ol { list-style: decimal; }
+.plan-description li { margin: 0.25em 0; }
+.plan-description li > p { margin: 0.25em 0; }
+.plan-description strong { font-weight: 700; }
+.plan-description em { font-style: italic; }
+.plan-description a { color: inherit; text-decoration: underline; text-underline-offset: 0.15em; }
+.plan-description a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.plan-description blockquote { margin: 0.75em 0; padding-left: 1em; border-left: 3px solid currentColor; }
+.plan-description code { font-family: ui-monospace, monospace; font-size: 0.9em; background: rgb(127 127 127 / 12%); border-radius: 4px; padding: 0.1em 0.3em; }
+.plan-description pre { max-width: 100%; overflow-x: auto; padding: 0.75em; margin: 0.75em 0; background: rgb(127 127 127 / 12%); border-radius: 6px; }
+.plan-description pre code { padding: 0; background: none; }
+.plan-description table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 0.75em 0; }
+.plan-description th, .plan-description td { border: 1px solid rgb(127 127 127 / 35%); padding: 0.4em 0.6em; text-align: left; }
+.plan-description th { font-weight: 700; }
+.plan-description img { display: block; max-width: 100%; height: auto; margin: 0.75em 0; }
+.plan-description hr { margin: 1em 0; border: 0; border-top: 1px solid rgb(127 127 127 / 35%); }
+.plan-description .contains-task-list { list-style: none; padding-left: 0; }
+.plan-description input[type="checkbox"] { display: inline-block; width: auto; min-height: 0; margin-right: 0.4em; }
+.plan-description > :first-child { margin-top: 0; }
+.plan-description > :last-child { margin-bottom: 0; }
