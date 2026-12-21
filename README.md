@@ -273,3 +273,89 @@ after launch; SMTP acceptance does not measure inbox delivery or opens.
 Deploy with backend migrations through `0043_offer_campaigns`, the matching
 dashboard, and the backend's enabled background jobs for durable batch processing.
 See [deployment and recovery notes](../backend/docs/customer-offers.md).
+
+## Dev server deployment
+
+The VS Code Remote SSH workspace `gathos-dev` contains this checkout at
+`/root/gathos-dev/dev-admin`, tracking `dev`. `dev-admin.gathos.com` is served by
+Caddy, which proxies to `127.0.0.1:3101` and overwrites `X-Gathos-Edge-IP` with the
+client IP. `gathos-dev-admin.service` runs the Next.js standalone server as the
+unprivileged `gathos-dev` user. The unit keeps its filesystem sandbox, resource
+limits and writable cache at `/var/cache/gathos-dev-admin`.
+
+The existing `/root/gathos-dev/dev-admin/.env.local` is server-only configuration:
+`BACKEND_URL=http://127.0.0.1:8100`, `APP_ORIGIN=https://dev-admin.gathos.com`,
+`COOKIE_PREFIX=dev_`, and the dev backend's forwarding secret with
+`BFF_TRUSTED_CLIENT_IP_HEADER=x-gathos-edge-ip`. If `SESSION_SECRET` is set it must
+match the dev backend. Preserve the file's `root:gathos-dev` ownership and mode
+`0640`; do not commit it or copy production credentials. The backend supplies
+cookie attributes and enforces admin authorization. Caddy retains the dev
+site's `X-Robots-Tag: noindex, nofollow` header.
+
+An isolated Node 24 installation already exists at
+`/opt/gathos-dev/node-runtime/node_modules/node/bin/node`. On a replacement server,
+install it with `npm install --prefix /opt/gathos-dev/node-runtime node@24` before
+using the script. The existing systemd unit and Caddy host must also be present.
+
+After pushing the desired changes to `dev`, run this in VS Code's remote terminal
+or after `ssh gathos-dev`:
+
+```sh
+cd /root/gathos-dev/dev-admin
+git status --short                    # stop and preserve any local changes
+git fetch origin dev
+git switch dev
+git merge --ff-only origin/dev
+bash deploy/dev-admin.sh origin/dev
+```
+
+The script deploys the exact committed revision. It runs `npm ci` and the
+repository's unit tests, then builds with webpack and IPv4 font downloads.
+Next's build includes TypeScript validation. It stages the standalone app and
+`.next/static` (plus `public` when present) under
+`/root/gathos-dev/admin-releases/<timestamp>-<revision>` while the current app
+continues running. A systemd drop-in binds `/root/gathos-dev/admin-current` into
+`/opt/gathos-dev/admin`; switching that symlink and restarting only
+`gathos-dev-admin` activates the release. The original checkout/environment,
+Caddy, backend, unified landing/dashboard/affiliate app and production Vercel
+are independent of this restart. GitHub Actions verifies pushes but does not
+automatically deploy this server.
+
+Verify the release:
+
+```sh
+systemctl is-active gathos-dev-admin
+readlink -f /root/gathos-dev/admin-current
+cat /root/gathos-dev/admin-current/REVISION
+curl --fail --silent --output /dev/null https://dev-admin.gathos.com/login
+curl --silent --head https://dev-admin.gathos.com/  # redirects to /login
+curl --fail --silent --output /dev/null https://dev-api.gathos.com/api/health
+journalctl -u gathos-dev-admin -n 50 --no-pager
+```
+
+Open the admin login in a browser and check that JavaScript, CSS and fonts load.
+Anonymous `/api/backend/api/admin/check` requests must remain unauthorized, and
+foreign-origin login POSTs must return 403. For a complete authenticated check,
+sign in with an existing dev administrator, open Plans and a plan editor, and
+verify that the Markdown description editor is available. Avoid saving or
+sending customer offers just to smoke-test a frontend deployment.
+
+If restart or the local `/login` health check fails, the script restores the
+previous release and restarts the service. Backups under
+`/root/gathos-dev/backups/admin-release-*` record the previous target and unit
+configuration. To roll back a successfully activated release, run as root:
+
+```sh
+# Choose the backup created by the release you want to undo.
+release_backup=/root/gathos-dev/backups/admin-release-REPLACE_WITH_TIMESTAMP
+previous_release=$(cat "$release_backup/previous-release")
+test -f "$previous_release/.next/standalone/server.js"
+ln -s "$previous_release" /root/gathos-dev/admin-current.rollback
+mv -Tf /root/gathos-dev/admin-current.rollback /root/gathos-dev/admin-current
+systemctl restart gathos-dev-admin
+curl --fail --silent --output /dev/null https://dev-admin.gathos.com/login
+```
+
+The original in-place `.next` build is retained for the initial rollback. Later
+releases remain available under `admin-releases`; do not overwrite an active
+release's files with an in-place build.
