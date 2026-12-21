@@ -11,8 +11,11 @@ release="/root/gathos-dev/admin-releases/$stamp-${revision:0:12}"
 current=/root/gathos-dev/admin-current
 env_file=/root/gathos-dev/dev-admin/.env.local
 backup="/root/gathos-dev/backups/admin-release-$stamp"
-previous=$(readlink -f "$current" || true)
-previous=${previous:-/root/gathos-dev/dev-admin}
+if [[ -L "$current" ]]; then
+  previous=$(readlink -f "$current")
+else
+  previous=/root/gathos-dev/dev-admin
+fi
 test -r "$env_file"
 mkdir -p "$release"
 mkdir -m 700 "$backup"
