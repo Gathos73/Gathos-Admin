@@ -334,8 +334,10 @@ journalctl -u gathos-dev-admin -n 50 --no-pager
 ```
 
 Open the admin login in a browser and check that JavaScript, CSS and fonts load.
-Anonymous `/api/backend/api/admin/check` requests must remain unauthorized, and
-foreign-origin login POSTs must return 403. For a complete authenticated check,
+Anonymous `/api/backend/api/admin/check` requests return 200 with
+`authenticated: false` and `isAdmin: false`; protected record APIs such as
+`/api/backend/api/admin/resources/plans` must return 401. Foreign-origin login
+POSTs must return 403. For a complete authenticated check,
 sign in with an existing dev administrator, open Plans and a plan editor, and
 verify that the Markdown description editor is available. Avoid saving or
 sending customer offers just to smoke-test a frontend deployment.
@@ -359,3 +361,8 @@ curl --fail --silent --output /dev/null https://dev-admin.gathos.com/login
 The original in-place `.next` build is retained for the initial rollback. Later
 releases remain available under `admin-releases`; do not overwrite an active
 release's files with an in-place build.
+
+The server's `/root/gathos-dev/build-frontends.sh` calls this staged admin script
+before the unified web deployment script. Use the focused admin command above
+when only updating this project. The previous combined build entry point is
+saved alongside the initial admin release backup.
