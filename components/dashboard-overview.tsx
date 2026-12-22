@@ -1,13 +1,11 @@
 "use client";
 
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useState, useMemo, useCallback, useRef, useSyncExternalStore } from "react";
 import {
   getOverviewTimeline,
   getOverviewUserStats,
   getOverviewProducts,
   type OverviewTimeWindow,
-  type OverviewTimelineResponse,
-  type OverviewUserStatsResponse,
   type OverviewProduct,
   type OverviewUserStat,
 } from "@/lib/api";
@@ -20,6 +18,7 @@ import {
   ProductIcon,
 } from "@/components/icons";
 
+import type { InitialOverview } from "@/lib/server-auth";
 import { UsageChart, UsageWindow, ProductShareCard, ServiceStatusChart, serviceColor, formatTimestamp, serviceLabel } from "@/components/usage-chart";
 
 // Product badges configuration
@@ -64,20 +63,64 @@ function formatRelativeTime(dateStr: string | null): string {
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-export function DashboardOverview() {
+const subscribeHydration = () => () => {};
+
+// A panel owns its query, in-flight refresh and error. Replacing the query
+// retires the previous result, even if it finishes after the new request.
+function useOverviewPanel<T>(initial: T | null, load: (signal: AbortSignal) => Promise<T>) {
+  const [state, setState] = useState(() => ({ load, data: initial, error: "", updated: 0 }));
+  const [busy, setBusy] = useState(false);
+  const active = useRef<AbortController | null>(null);
+  const seed = useRef(initial ? load : null);
+
+  const refresh = useCallback(() => {
+    if (active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    setBusy(true);
+    load(controller.signal).then(data => {
+      if (!controller.signal.aborted) setState({ load, data, error: "", updated: Date.now() });
+    }).catch(error => {
+      if (controller.signal.aborted) return;
+      const message = error instanceof Error ? error.message : "Failed to load telemetry.";
+      setState(previous => ({
+        load, data: previous.load === load ? previous.data : null, error: message, updated: previous.updated,
+      }));
+    }).finally(() => {
+      if (active.current !== controller) return;
+      active.current = null;
+      setBusy(false);
+    });
+  }, [load]);
+
+  useEffect(() => {
+    if (seed.current !== load) {
+      seed.current = null;
+      refresh();
+    }
+    return () => {
+      active.current?.abort();
+      active.current = null;
+    };
+  }, [load, refresh]);
+
+  return {
+    data: state.load === load ? state.data : null,
+    loading: state.load !== load || (!state.data && !state.error),
+    error: state.load === load ? state.error : "",
+    updated: state.updated, refresh, busy,
+  };
+}
+
+export function DashboardOverview({ initial }: { initial?: InitialOverview }) {
+  // Times and chart axes are localized on the client after hydration.
+  const hydrated = useSyncExternalStore(subscribeHydration, () => true, () => false);
   // Filters state
   const [timeWindow, setTimeWindow] = useState<OverviewTimeWindow>("current_window");
   const [selectedProduct, setSelectedProduct] = useState<string>("all");
-  const [availableProducts, setAvailableProducts] = useState<OverviewProduct[]>([
+  const [availableProducts, setAvailableProducts] = useState<OverviewProduct[]>(initial?.products ?? [
     { code: "all", name: "All Products" },
   ]);
-
-  // Data states
-  const [timeline, setTimeline] = useState<OverviewTimelineResponse | null>(null);
-  const [userStats, setUserStats] = useState<OverviewUserStatsResponse | null>(null);
-  const [loadingTimeline, setLoadingTimeline] = useState(true);
-  const [loadingUsers, setLoadingUsers] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
   // Table pagination & search
   const [search, setSearch] = useState("");
@@ -90,8 +133,7 @@ export function DashboardOverview() {
 
   // Live auto-refresh
   const [refreshIntervalSec, setRefreshIntervalSec] = useState<number>(15);
-  const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
-  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [openedAt] = useState(() => Date.now());
 
   // Debounce search input
   useEffect(() => {
@@ -102,157 +144,56 @@ export function DashboardOverview() {
     return () => clearTimeout(handler);
   }, [search]);
 
-  // Fetch products once on mount
   useEffect(() => {
-    let active = true;
-    getOverviewProducts()
-      .then((res) => {
-        if (active && res.products) {
-          setAvailableProducts(res.products);
-        }
-      })
+    if (initial?.products) return;
+    const controller = new AbortController();
+    getOverviewProducts(controller.signal)
+      .then(({ products }) => { if (!controller.signal.aborted) setAvailableProducts(products); })
       .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
+    return () => controller.abort();
+  }, [initial]);
 
-  // Main data loader effect
-  useEffect(() => {
-    let active = true;
-    const tzOffset = new Date().getTimezoneOffset();
+  const loadTimeline = useCallback((signal: AbortSignal) =>
+    getOverviewTimeline({ timeWindow, product: selectedProduct }, signal),
+    [timeWindow, selectedProduct]);
+  const loadUsers = useCallback((signal: AbortSignal) =>
+    getOverviewUserStats({
+      timeWindow, product: selectedProduct, page, pageSize, search: debouncedSearch,
+      orderBy, descending, activeOnly,
+    }, signal), [timeWindow, selectedProduct, page, pageSize, debouncedSearch, orderBy, descending, activeOnly]);
 
-    const loadData = async () => {
-      try {
-        const [tData, uData] = await Promise.all([
-          getOverviewTimeline({
-            timeWindow,
-            product: selectedProduct,
-            tzOffset,
-          }),
-          getOverviewUserStats({
-            timeWindow,
-            product: selectedProduct,
-            tzOffset,
-            page,
-            pageSize,
-            search: debouncedSearch,
-            orderBy,
-            descending,
-            activeOnly,
-          }),
-        ]);
+  const chart = useOverviewPanel(initial?.timeline ?? null, loadTimeline);
+  const table = useOverviewPanel(initial?.users ?? null, loadUsers);
+  const timeline = hydrated ? chart.data : null;
+  const userStats = hydrated ? table.data : null;
+  const loadingTimeline = !hydrated || chart.loading;
+  const loadingUsers = !hydrated || table.loading;
+  const error = chart.error;
+  const lastUpdated = new Date(Math.max(openedAt, chart.updated, table.updated));
+  const isRefreshing = chart.busy || table.busy;
+  const { refresh: refreshChart } = chart;
+  const { refresh: refreshTable } = table;
+  const handleManualRefresh = useCallback(() => {
+    refreshChart();
+    refreshTable();
+  }, [refreshChart, refreshTable]);
 
-        if (active) {
-          setTimeline(tData);
-          setUserStats(uData);
-          setError(null);
-          setLoadingTimeline(false);
-          setLoadingUsers(false);
-          setLastUpdated(new Date());
-        }
-      } catch (err) {
-        if (active) {
-          setError(err instanceof Error ? err.message : "Failed to load telemetry.");
-          setLoadingTimeline(false);
-          setLoadingUsers(false);
-        }
-      }
-    };
-
-    void loadData();
-
-    return () => {
-      active = false;
-    };
-  }, [
-    timeWindow,
-    selectedProduct,
-    page,
-    pageSize,
-    debouncedSearch,
-    orderBy,
-    descending,
-    activeOnly,
-  ]);
-
-  // Manual refresh handler
-  const handleManualRefresh = useCallback(async () => {
-    setIsRefreshing(true);
-    const tzOffset = new Date().getTimezoneOffset();
-    try {
-      const [tData, uData] = await Promise.all([
-        getOverviewTimeline({
-          timeWindow,
-          product: selectedProduct,
-          tzOffset,
-        }),
-        getOverviewUserStats({
-          timeWindow,
-          product: selectedProduct,
-          tzOffset,
-          page,
-          pageSize,
-          search: debouncedSearch,
-          orderBy,
-          descending,
-          activeOnly,
-        }),
-      ]);
-      setTimeline(tData);
-      setUserStats(uData);
-      setError(null);
-      setLastUpdated(new Date());
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Refresh failed.");
-    } finally {
-      setIsRefreshing(false);
-    }
-  }, [timeWindow, selectedProduct, page, pageSize, debouncedSearch, orderBy, descending, activeOnly]);
-
-  // Set up live auto-refresh timer
   useEffect(() => {
     if (refreshIntervalSec <= 0) return;
-    let active = true;
-    let refreshing = false;
-    const interval = setInterval(() => {
-      if (refreshing) return;
-      refreshing = true;
-      const tzOffset = new Date().getTimezoneOffset();
-      Promise.all([
-        getOverviewTimeline({
-          timeWindow,
-          product: selectedProduct,
-          tzOffset,
-        }),
-        getOverviewUserStats({
-          timeWindow,
-          product: selectedProduct,
-          tzOffset,
-          page,
-          pageSize,
-          search: debouncedSearch,
-          orderBy,
-          descending,
-          activeOnly,
-        }),
-      ])
-        .then(([tData, uData]) => {
-          if (!active) return;
-          setError(null);
-          setTimeline(tData);
-          setUserStats(uData);
-          setLastUpdated(new Date());
-        })
-        .catch(() => {})
-        .finally(() => { refreshing = false; });
-    }, refreshIntervalSec * 1000);
-
+    const period = refreshIntervalSec * 1000;
+    let next = Date.now() + period;
+    function refreshVisible() {
+      if (document.visibilityState !== "visible" || Date.now() < next) return;
+      next = Date.now() + period;
+      handleManualRefresh();
+    }
+    const timer = window.setInterval(refreshVisible, period);
+    document.addEventListener("visibilitychange", refreshVisible);
     return () => {
-      active = false;
-      clearInterval(interval);
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshVisible);
     };
-  }, [refreshIntervalSec, timeWindow, selectedProduct, page, pageSize, debouncedSearch, orderBy, descending, activeOnly]);
+  }, [refreshIntervalSec, handleManualRefresh]);
 
   const chartSeries = useMemo(() => (timeline?.points ?? []).map((point) => ({
     date: point.timestamp, total: point.count,
@@ -328,7 +269,7 @@ export function DashboardOverview() {
             </button>
           </div>
           <div className="overview-timestamp-note">
-            Updated {lastUpdated.toLocaleTimeString()}
+            Updated {hydrated ? lastUpdated.toLocaleTimeString() : "…"}
           </div>
         </div>
       </header>
@@ -487,7 +428,7 @@ export function DashboardOverview() {
         {timeline ? <UsageWindow start={timeline.start_time} end={timeline.end_time} /> : null}
 
         {error ? (
-          <div className="overview-error-state">
+          <div className="overview-error-state" role="alert">
             <p>{error}</p>
             <button className="button" onClick={() => void handleManualRefresh()} type="button">
               Retry
@@ -526,6 +467,10 @@ export function DashboardOverview() {
 
       {/* ── USER STATISTICS TABLE ── */}
       <section aria-labelledby="user-stats-heading" className="overview-card overview-table-card">
+        {table.error && <div className="overview-error-state" role="alert">
+          <p>{table.error}</p>
+          <button className="button" onClick={refreshTable} type="button">Retry</button>
+        </div>}
         <div className="overview-card-header">
           <div>
             <span className="card-kicker">Customer Breakdown</span>

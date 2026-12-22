@@ -7,7 +7,11 @@ export function proxy(request: NextRequest) {
     "x-gathos-admin-path",
     `${request.nextUrl.pathname}${request.nextUrl.search}`,
   );
-  return NextResponse.next({ request: { headers: requestHeaders } });
+  const renderId = crypto.randomUUID();
+  requestHeaders.set("x-gathos-render-id", renderId);
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  response.headers.set("x-gathos-render-id", renderId);
+  return response;
 }
 
 export const config = {

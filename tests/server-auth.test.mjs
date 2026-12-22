@@ -62,7 +62,9 @@ test('signed admin claims cannot bypass current backend authorization', async (t
   let sessionToken;
   let calls = 0;
   let responseBody = { authenticated: true, isAdmin: true, email: 'admin@example.com' };
-  t.mock.method(globalThis, 'fetch', async () => {
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(new URL(url).pathname, '/api/admin/overview/initial');
+    assert.equal(options.cache, 'no-store');
     calls += 1;
     return Response.json(responseBody);
   });
@@ -110,4 +112,10 @@ test('signed admin claims cannot bypass current backend authorization', async (t
     status: 'authorized', email: 'legacy@example.com',
   });
   assert.equal(calls, 4);
+  const overview = { products: [], users: null, timeline: null };
+  responseBody = { ...responseBody, overview };
+  assert.deepEqual(await loaded.exports.requireAdmin(), {
+    status: 'authorized', email: 'legacy@example.com', overview,
+  });
+  assert.equal(calls, 5);
 });

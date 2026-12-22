@@ -222,7 +222,7 @@ export function AdminShell({ children, email }: { children: ReactNode; email?: s
 
       <aside className={`admin-sidebar ${menuOpen ? "is-open" : ""}`} id="admin-navigation">
         <div className="sidebar-brand-row">
-          <Link aria-label="Gathos administration home" className="sidebar-brand" href="/">
+          <Link prefetch={false} aria-label="Gathos administration home" className="sidebar-brand" href="/">
             <span aria-hidden="true" className="brand-mark">G</span>
             <span className="sidebar-brand-copy">
               <strong className="brand-wordmark">Gathos</strong>
@@ -246,6 +246,7 @@ export function AdminShell({ children, email }: { children: ReactNode; email?: s
             const active = isActivePath(pathname, item.href);
             return (
               <Link
+                prefetch={false}
                 aria-label={item.label}
                 aria-current={active ? "page" : undefined}
                 className={`sidebar-link ${active ? "is-active" : ""}`}
@@ -278,6 +279,7 @@ export function AdminShell({ children, email }: { children: ReactNode; email?: s
                 const active = isActivePath(pathname, item.href);
                 return (
                   <Link
+                    prefetch={false}
                     aria-label={item.label}
                     aria-current={active ? "page" : undefined}
                     className={`sidebar-link ${active ? "is-active" : ""}`}
@@ -343,11 +345,11 @@ export function AdminShell({ children, email }: { children: ReactNode; email?: s
               <ChevronRightIcon />
             </button>
             <nav aria-label="Breadcrumb" className="topbar-breadcrumbs">
-              <Link href="/">Administration</Link>
+              <Link prefetch={false} href="/">Administration</Link>
               <ChevronRightIcon />
               {nestedRecordPage && currentItem ? (
                 <>
-                  <Link href={currentItem.href}>{currentItem.label}</Link>
+                  <Link prefetch={false} href={currentItem.href}>{currentItem.label}</Link>
                   <ChevronRightIcon />
                   <strong>{pathname === "/gpus/new" ? "Add GPU" : currentItem.href === "/gpus" ? "Manage GPU" : pathname.endsWith("/edit") ? "Edit record" : "View record"}</strong>
                 </>

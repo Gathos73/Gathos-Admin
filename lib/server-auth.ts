@@ -13,14 +13,23 @@ import type {
   ResourceRecordResponse,
 } from "@/lib/types";
 
+import type { OverviewProduct, OverviewTimelineResponse, OverviewUserStatsResponse } from "./api";
+
+export type InitialOverview = {
+  timeline: OverviewTimelineResponse | null;
+  users: OverviewUserStatsResponse | null;
+  products: OverviewProduct[] | null;
+};
+
 type AdminCheckPayload = {
+  overview?: InitialOverview;
   authenticated?: boolean;
   email?: string;
   isAdmin?: boolean;
 };
 
 export type AdminAccess =
-  | { status: "authorized"; email?: string }
+  | { status: "authorized"; email?: string; overview?: InitialOverview }
   | { status: "unauthenticated" }
   | { status: "forbidden"; email?: string }
   | { status: "unavailable" };
@@ -99,12 +108,33 @@ export const getAdminAccess = cache(async (): Promise<AdminAccess> => {
   // Signed role claims can outlive logout, role changes or account suspension.
   // Check current access once per server render; React cache shares the result.
   try {
-    const response = await fetch(`${getBackendUrl()}/api/admin/check`, {
-      cache: "no-store",
-      headers: cookieHeader ? { cookie: cookieHeader } : undefined,
-      signal: AbortSignal.timeout(5_000),
-    });
+    const incoming = await headers();
+    const path = incoming.get("x-gathos-admin-path")?.split("?")[0];
+    const renderId = incoming.get("x-gathos-render-id");
+    const read = async (route: string) => {
+      const started = performance.now();
+      let response: Response | undefined;
+      try {
+        response = await fetch(`${getBackendUrl()}/api/admin/${route}`, {
+          cache: "no-store", redirect: "error", headers: { cookie: cookieHeader },
+          signal: AbortSignal.timeout(5_000),
+        });
+        return response;
+      } finally {
+        if (process.env.INGRESS_ACCESS_LOG === "true" && renderId && /^[\da-f-]{36}$/i.test(renderId)) {
+          console.info(JSON.stringify({
+            render_id: renderId, api_id: response?.headers.get("x-request-id"), view: route,
+            status: response?.status ?? 0, upstream_ms: Math.round(performance.now() - started),
+          }));
+        }
+      }
+    };
 
+    // The initial route enforces the same live role check. Never fall back
+    // after an authorization failure. Older deployments may lack this route.
+    const initial = path === "/";
+    let response = await read(initial ? "overview/initial" : "check");
+    if (initial && response.status === 404) response = await read("check");
     if (response.status === 401) {
       return { status: "unauthenticated" };
     }
@@ -117,7 +147,7 @@ export const getAdminAccess = cache(async (): Promise<AdminAccess> => {
 
     const payload = (await response.json()) as AdminCheckPayload;
     if (payload.isAdmin === true) {
-      return { status: "authorized", email: payload.email };
+      return { status: "authorized", email: payload.email, ...(payload.overview ? { overview: payload.overview } : {}) };
     }
     if (payload.authenticated === true) {
       return { status: "forbidden", email: payload.email };
