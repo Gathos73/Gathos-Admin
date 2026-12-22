@@ -1,3 +1,4 @@
+import { cookieName } from "@/lib/cookie-names";
 import { signClientAddress } from "@/lib/client-address";
 import type { NextRequest } from "next/server";
 
@@ -38,11 +39,12 @@ const CLIENT_IDENTITY_HEADERS = new Set([
 const MAX_BODY_BYTES = 1_048_576;
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
-const ALLOWED_AUTH_PATHS = new Set(["api/auth/logout"]);
+
 
 function isAllowedPath(path: string[]): boolean {
   const joined = path.join("/");
-  return joined.startsWith("api/admin/") || ALLOWED_AUTH_PATHS.has(joined);
+  return joined.startsWith("api/admin/") && joined !== "api/admin/refresh"
+    && path.every(part => part !== "." && part !== ".." && !part.includes("/"));
 }
 
 function isSameOriginMutation(request: NextRequest): boolean {
@@ -88,6 +90,17 @@ function requestHeaders(request: NextRequest, upstreamPath: string): Headers {
   for (const name of CLIENT_IDENTITY_HEADERS) {
     headers.delete(name);
   }
+  // Parent-domain dashboard cookies can arrive at this host. Never relay them.
+  headers.delete("cookie");
+  const names = [cookieName("session")];
+  if (upstreamPath === "/api/admin/logout" || upstreamPath === "/api/admin/mfa/verify") {
+    names.push(cookieName("refresh"));
+  }
+  const values = names.flatMap(name => {
+    const value = request.cookies.get(name)?.value;
+    return value ? [name + "=" + encodeURIComponent(value)] : [];
+  });
+  if (values.length) headers.set("cookie", values.join("; "));
   headers.set("x-gathos-client", "admin-bff");
   signClientAddress(request.headers, headers, request.method, upstreamPath);
   return headers;
@@ -102,21 +115,11 @@ function responseHeaders(upstream: Response): Headers {
     }
   });
 
-  const upstreamHeaders = upstream.headers as Headers & {
-    getSetCookie?: () => string[];
-  };
-  const setCookies = upstreamHeaders.getSetCookie?.() ?? [];
-  if (setCookies.length > 0) {
-    for (const cookie of setCookies) {
-      headers.append("set-cookie", cookie);
-    }
-  } else {
-    const cookie = upstream.headers.get("set-cookie");
-    if (cookie) {
-      headers.append("set-cookie", cookie);
-    }
+  for (const line of upstream.headers.getSetCookie()) {
+    if ([cookieName("session"), cookieName("refresh")].some(name => line.startsWith(name + "="))
+      && !/;\s*domain=/i.test(line)) headers.append("set-cookie", line);
   }
-
+  headers.set("cache-control", "private, no-store");
   return headers;
 }
 

@@ -6407,3 +6407,17 @@ button:disabled {
 .campaign-import { display: grid; gap: 16px; }
 .offers-page select { padding: 10px; border: 1px solid var(--border, #ddd); border-radius: 8px; color: inherit; background: white; max-width: 100%; }
 .offers-page code { overflow-wrap: anywhere; }
+
+/* Admin second-factor setup and account security */
+.mfa-security { max-width: 640px; margin: 16px auto 60px; color: var(--ink); }
+.mfa-security h1 { font-size: 26px; margin: 8px 0; }
+.mfa-security article { padding: 22px; margin: 18px 0; border: 1px solid var(--border-strong); background: var(--white); border-radius: 12px; }
+.mfa-security h2, .admin-login-form h2 { font-size: 17px; margin: 0; }
+.mfa-security p, .admin-login-form p, .admin-login-form details { font-size: 13px; line-height: 1.55; margin: 7px 0 12px; overflow-wrap: anywhere; }
+.mfa-choices { display: flex; gap: 6px; flex-wrap: wrap; }
+.mfa-security button:not(.login-button), .mfa-choices button { border: 1px solid var(--border-strong); border-radius: 8px; padding: 9px 12px; color: var(--ink); font-size: 12px; background: var(--white); cursor: pointer; margin: 4px 4px 4px 0; }
+.mfa-security button:not(.login-button):hover, .mfa-choices button[aria-pressed="true"], .mfa-security .mfa-choices button[aria-pressed="true"] { background: var(--accent-dark); color: white; }
+.mfa-qr { width: min(240px,100%); margin: auto; display: block; }
+.mfa-secret, .mfa-codes code { overflow-wrap: anywhere; font-size: 13px; user-select: all; }
+.mfa-codes { display: grid; padding: 14px; background: var(--surface-hover); gap: 6px; border-radius: 8px; }
+.mfa-codes code { user-select: text; }

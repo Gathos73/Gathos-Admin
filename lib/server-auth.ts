@@ -38,15 +38,11 @@ export function getBackendUrl(): string {
   return (process.env.BACKEND_URL || "http://localhost:8000").replace(/\/+$/, "");
 }
 
-export async function getForwardedCookieHeader(): Promise<string> {
-  return (await cookies()).toString();
-}
-
 export async function getServerResourceList(
   resource: ResourceKey,
   query: ResourceQuery,
 ): Promise<ResourceListResponse | null> {
-  const token = (await cookies()).get(cookieName("gathos_session"))?.value;
+  const token = (await cookies()).get(cookieName("session"))?.value;
   if (!token) return null;
   const parameters = new URLSearchParams({
     page: String(query.page),
@@ -62,7 +58,7 @@ export async function getServerResourceList(
       `${getBackendUrl()}/api/admin/resources/${resource}?${parameters.toString()}`,
       {
         cache: "no-store",
-        headers: { cookie: `${cookieName("gathos_session")}=${encodeURIComponent(token)}` },
+        headers: { cookie: `${cookieName("session")}=${encodeURIComponent(token)}` },
         signal: AbortSignal.timeout(5_000),
       },
     );
@@ -77,14 +73,14 @@ export async function getServerResourceRecord(
   resource: ResourceKey,
   recordId: string,
 ): Promise<ResourceRecordResponse | null> {
-  const token = (await cookies()).get(cookieName("gathos_session"))?.value;
+  const token = (await cookies()).get(cookieName("session"))?.value;
   if (!token) return null;
   try {
     const response = await fetch(
       `${getBackendUrl()}/api/admin/resources/${resource}/${encodeURIComponent(recordId)}`,
       {
         cache: "no-store",
-        headers: { cookie: `${cookieName("gathos_session")}=${encodeURIComponent(token)}` },
+        headers: { cookie: `${cookieName("session")}=${encodeURIComponent(token)}` },
         signal: AbortSignal.timeout(15_000),
       },
     );
@@ -98,13 +94,10 @@ export async function getServerResourceRecord(
 }
 
 export const getAdminAccess = cache(async (): Promise<AdminAccess> => {
-  const token = (await cookies()).get(cookieName("gathos_session"))?.value;
+  const token = (await cookies()).get(cookieName("session"))?.value;
   if (!token) return { status: "unauthenticated" };
-  const secret = process.env.SESSION_SECRET;
-  const checkSignature = secret || token.includes(".");
-  const identity = checkSignature ? verifySession(token, secret || "") : null;
-  if (checkSignature && !identity) return { status: "unauthenticated" };
-  const cookieHeader = `${cookieName("gathos_session")}=${encodeURIComponent(token)}`;
+  if (!verifySession(token)) return { status: "unauthenticated" };
+  const cookieHeader = `${cookieName("session")}=${encodeURIComponent(token)}`;
 
   // Signed role claims can outlive logout, role changes or account suspension.
   // Check current access once per server render; React cache shares the result.

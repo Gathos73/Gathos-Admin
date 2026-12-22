@@ -150,6 +150,11 @@ async function uncachedApiFetch<T>(path: string, init: RequestInit = {}): Promis
     ? await response.json().catch(() => null)
     : await response.text().catch(() => "");
 
+  if (response.status === 428 && typeof window !== "undefined") {
+    const path = window.location.pathname + window.location.search;
+    window.location.replace("/login?reauth=1&return_to=" + encodeURIComponent(path));
+    throw new ApiError("Please sign in again, then retry this change.", 428, payload);
+  }
   if (response.status === 401 || response.status === 403) clearRequestCache();
   if (response.status === 401) {
     redirectUnauthorized();

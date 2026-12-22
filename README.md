@@ -46,8 +46,9 @@ The FastAPI project uses port `8000`, so the admin frontend runs on port `3000`.
 4. Run `npm run dev` from this directory.
 5. Open `http://localhost:3000`.
 
-The production session cookie is scoped to `.gathos.com`, allowing the main application and
-`admin.gathos.com` to share the signed `gathos_session` cookie. Local cookies are host-only.
+Admin requires a dedicated host-only session and a second factor. Set the API's
+`ADMIN_URL` to match `APP_ORIGIN`. See the [rollout guide](../backend/docs/admin-mfa.md)
+for database, mail, Redis and encryption setup.
 
 ## Environment variables
 
@@ -69,11 +70,12 @@ enabling JWT issuance on the API. Redeploy both projects after changing this var
 Keep the private key exclusively on the API. The proxy rotates a missing or nearly expired
 access cookie using the HttpOnly refresh cookie. FastAPI checks current status and admin
 role for every protected request. The overview combines its initial data with that check.
-The optional `SESSION_SECRET` setting supports local validation of legacy cookies during cutover.
 
-Admin sign-in submits email and password through the same-origin BFF to
-`POST /api/admin/login`. FastAPI checks the password, active status and role before issuing
-the shared cookies. The layout verifies current access on navigation.
+The password step returns a five-minute challenge. First-time administrators verify
+mailbox control or a trusted operator code and enroll a passkey or authenticator.
+Subsequent sign-ins accept a passkey, authenticator code or single-use recovery
+code. Dashboard and legacy credentials never grant console access. Open
+**Sign-in security** to manage factors and end all Admin sessions.
 
 Browser-side requests use the same-origin endpoint:
 
@@ -81,7 +83,7 @@ Browser-side requests use the same-origin endpoint:
 /api/backend/<fastapi-path>
 ```
 
-The catch-all route forwards the method, query string, request body, cookies, response status,
+The catch-all route forwards the method, query string, request body, Admin cookies, response status,
 response body, and `Set-Cookie` headers. For example:
 
 ```text
@@ -89,7 +91,7 @@ GET /api/backend/api/admin/resources/users?page=1&page_size=25
     → http://localhost:8000/api/admin/resources/users?page=1&page_size=25
 ```
 
-For safety, the BFF exposes only `/api/admin/*` and `/api/auth/logout`. FastAPI remains the source
+For safety, the BFF exposes only Admin paths under `/api/admin/*`. The server handles refresh privately. FastAPI remains the source
 of truth for session-cookie creation, administrator permission, and logout.
 
 ## Customizing list columns

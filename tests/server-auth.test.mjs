@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHmac } from 'node:crypto';
+
 import * as crypto from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
@@ -20,10 +20,15 @@ const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS },
 }).outputText;
 
+const pair = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
 function token(payload) {
-  const data = JSON.stringify({ ...payload, iat: 100, exp: 200 });
-  const signature = createHmac('sha256', 'test-secret').update(data).digest('hex');
-  return Buffer.from(JSON.stringify({ data, signature })).toString('base64url');
+  const id = '11111111-1111-4111-8111-111111111111';
+  const encode = obj => Buffer.from(JSON.stringify(obj)).toString("base64url");
+  const message = encode({typ:"gathos-admin+jwt",alg:"RS256"}) + "." + encode({
+    ...payload, userId:id, sub:id, iat:100, exp:200, mfa:true, session_version:0, sid:"a".repeat(43),
+    iss:"gathos-api", aud:"gathos-admin:"+(process.env.COOKIE_PREFIX || ""),
+  });
+  return message + "." + crypto.sign("RSA-SHA256", Buffer.from(message), pair.privateKey).toString("base64url");
 }
 
 test('server resource reads forward default filters to the backend', async (t) => {
@@ -52,11 +57,11 @@ test('server resource reads forward default filters to the backend', async (t) =
 });
 
 test('signed admin claims cannot bypass current backend authorization', async (t) => {
-  const originalSecret = process.env.SESSION_SECRET;
-  process.env.SESSION_SECRET = 'test-secret';
+  const originalSecret = process.env.BROWSER_JWT_PUBLIC_KEY;
+  process.env.BROWSER_JWT_PUBLIC_KEY = pair.publicKey.export({type:"spki",format:"pem"}).toString();
   t.after(() => {
-    if (originalSecret === undefined) delete process.env.SESSION_SECRET;
-    else process.env.SESSION_SECRET = originalSecret;
+    if (originalSecret === undefined) delete process.env.BROWSER_JWT_PUBLIC_KEY;
+    else process.env.BROWSER_JWT_PUBLIC_KEY = originalSecret;
   });
   t.mock.method(Date, 'now', () => 150_000);
   let sessionToken;

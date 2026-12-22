@@ -13,7 +13,7 @@ export function AccountSwitchButton({ returnPath }: { returnPath: string }) {
     setError("");
     try {
       clearRequestCache();
-      const response = await fetch("/api/backend/api/auth/logout", {
+      const response = await fetch("/api/backend/api/admin/logout", {
         credentials: "same-origin",
         method: "POST",
       });

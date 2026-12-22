@@ -11,6 +11,7 @@ export const metadata: Metadata = {
 
 type LoginPageProps = {
   searchParams: Promise<{
+    reauth?: string;
     logged_out?: string | string[];
     return_to?: string | string[];
   }>;
@@ -40,7 +41,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const access = await getAdminAccess();
   const loggedOut = firstValue(params.logged_out);
 
-  if (access.status === "authorized") {
+  if (access.status === "authorized" && params.reauth !== "1") {
     redirect(returnPath);
   }
 
@@ -60,8 +61,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             <span className="resource-eyebrow">Secure operations</span>
             <h1 id="login-heading">Welcome back to Gathos Admin</h1>
             <p className="login-intro">
-              Sign in with an approved administrator email and password. An existing session on
-              this domain is checked automatically before this page is shown.
+              Use your administrator password and a second factor.
             </p>
 
             {loggedOut === "1" ? (
@@ -90,8 +90,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             )}
 
             <p className="login-help">
-              Email and password only. Contact the platform owner if your account needs
-              administrator permission.
+              First sign-in? Verify your email to set up a passkey or authenticator. If you lose access, contact the platform owner.
             </p>
           </section>
         </div>

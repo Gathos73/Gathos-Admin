@@ -41,6 +41,7 @@ type NavItem = {
 };
 
 const NAV_ITEMS: NavItem[] = [
+  { href: "/account-security", label: "Sign-in security", description: "Manage passkeys, authenticator and recovery codes", icon: ShieldIcon, keywords: "account security MFA 2FA password" },
   { href: "/offers", label: "Offers", description: "Create customer coupons and personalized invitations", icon: MailIcon, keywords: "discount coupon offer email redeem billing" },
   { href: "/blog", label: "Blog", description: "Write, review and publish articles", icon: MailIcon, keywords: "blog posts content publishing" },
   { href: "/seo", label: "SEO pages", description: "Edit comparison, workflow and marketing pages", icon: SearchIcon, keywords: "seo content comparisons workflow voice industry" },
@@ -192,7 +193,7 @@ export function AdminShell({ children, email }: { children: ReactNode; email?: s
     setLogoutError("");
     try {
       clearRequestCache();
-      const response = await fetch("/api/backend/api/auth/logout", {
+      const response = await fetch("/api/backend/api/admin/logout", {
         credentials: "same-origin",
         method: "POST",
       });
@@ -241,7 +242,7 @@ export function AdminShell({ children, email }: { children: ReactNode; email?: s
 
         <nav aria-label="Admin navigation" className="sidebar-nav">
           <p className="sidebar-section-label">Overview</p>
-          {NAV_ITEMS.filter((item) => item.href === "/" || item.href === "/gpu-health" || item.href === "/gpus").map((item) => {
+          {NAV_ITEMS.filter((item) => item.href === "/" || item.href === "/account-security" || item.href === "/gpu-health" || item.href === "/gpus").map((item) => {
             const Icon = item.icon;
             const active = isActivePath(pathname, item.href);
             return (
