@@ -64,7 +64,8 @@ BACKEND_URL=https://api.gathos.com
 
 ## Authentication and API flow
 
-Vercel production builds set `BROWSER_JWT_PUBLIC_KEY` in `next.config.ts`. A project override takes precedence at build time. For other environments, set the matching RSA public PEM on the server.
+Set `BROWSER_JWT_PUBLIC_KEY` in each Vercel project’s production environment before
+enabling JWT issuance on the API. Redeploy both projects after changing this variable.
 Keep the private key exclusively on the API. The proxy rotates a missing or nearly expired
 access cookie using the HttpOnly refresh cookie. FastAPI checks current status and admin
 role for every protected request. The overview combines its initial data with that check.
