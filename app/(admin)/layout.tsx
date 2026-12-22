@@ -1,10 +1,12 @@
 import { Suspense, type ReactNode } from "react";
 
 import { AdminShell } from "@/components/admin-shell";
+import { AdminUnavailable } from "@/components/admin-unavailable";
 import { requireAdmin } from "@/lib/server-auth";
 
 export default async function ProtectedAdminLayout({ children }: { children: ReactNode }) {
   const admin = await requireAdmin();
+  if (admin.status === "unavailable") return <AdminUnavailable />;
   return (
     <Suspense fallback={<AdminShellFallback />}>
       <AdminShell email={admin.email}>{children}</AdminShell>

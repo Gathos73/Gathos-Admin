@@ -119,3 +119,31 @@ test('signed admin claims cannot bypass current backend authorization', async (t
   });
   assert.equal(calls, 5);
 });
+
+test('outages keep admin closed without redirecting to login or retrying against check', async t => {
+  let status = 503;
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async url => {
+    calls++;
+    assert.equal(new URL(url).pathname, '/api/admin/overview/initial');
+    if (!status) throw new DOMException('timed out', 'TimeoutError');
+    return Response.json({}, { status });
+  });
+  const deps = {
+    'server-only': {}, react: { cache: fn => fn },
+    'next/headers': {
+      cookies: async () => ({ get: () => ({ value: 'signed.test.cookie' }) }),
+      headers: async () => ({ get: () => '/' }),
+    },
+    'next/navigation': { redirect: () => { throw new Error('redirect'); } },
+    '@/lib/session-token': { verifySession: () => ({ userId: 'test' }) },
+    '@/lib/cookie-names': { cookieName: name => name },
+  };
+  const loaded = { exports: {} };
+  new Function('require', 'module', 'exports', compiled)(id => deps[id], loaded, loaded.exports);
+  for (status of [503, 502, 429, 0]) {
+    assert.deepEqual(await loaded.exports.requireAdmin(), { status: 'unavailable' });
+  }
+  for (status of [401, 403]) await assert.rejects(loaded.exports.requireAdmin(), /redirect/);
+  assert.equal(calls, 6);
+});

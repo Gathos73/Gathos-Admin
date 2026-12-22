@@ -159,10 +159,10 @@ export const getAdminAccess = cache(async (): Promise<AdminAccess> => {
   }
 });
 
-export async function requireAdmin(): Promise<Extract<AdminAccess, { status: "authorized" }>> {
+export async function requireAdmin(): Promise<Extract<AdminAccess, { status: "authorized" | "unavailable" }>> {
   const access = await getAdminAccess();
 
-  if (access.status === "authorized") {
+  if (access.status === "authorized" || access.status === "unavailable") {
     return access;
   }
 

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { AdminUnavailable } from "@/components/admin-unavailable";
 import { requireAdmin } from "@/lib/server-auth";
 import { DashboardOverview } from "@/components/dashboard-overview";
 
@@ -8,6 +9,7 @@ export const metadata: Metadata = {
 };
 
 export default async function DashboardPage() {
-  const { overview } = await requireAdmin();
-  return <DashboardOverview initial={overview} />;
+  const admin = await requireAdmin();
+  if (admin.status === "unavailable") return <AdminUnavailable />;
+  return <DashboardOverview initial={admin.overview} />;
 }
