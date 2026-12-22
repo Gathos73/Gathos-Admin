@@ -54,29 +54,25 @@ The production session cookie is scoped to `.gathos.com`, allowing the main appl
 | Variable | Visibility | Purpose |
 | --- | --- | --- |
 | `BACKEND_URL` | Server only | FastAPI origin used by server rendering and the BFF. |
+| `BROWSER_JWT_PUBLIC_KEY` | Server only | RSA public PEM matching the API signing key. |
 
 Production values should resemble:
 
 ```dotenv
-BACKEND_URL=https://backend.gathos.com
+BACKEND_URL=https://api.gathos.com
 ```
 
 ## Authentication and API flow
 
-The protected route-group layout rejects missing sessions locally. When server-only
-`SESSION_SECRET` matches FastAPI, it also verifies signatures and expiry locally.
-New sessions carry the administrator claim established at login, so the layout does not make a
-second `GET /api/admin/check` request. Sessions issued before this claim was introduced use that
-endpoint once as a compatibility fallback. Every admin data API still checks current user status
-and `is_superuser` in FastAPI, so demotion or suspension takes effect on protected operations;
-there is no frontend or development bypass.
+Vercel production builds set `BROWSER_JWT_PUBLIC_KEY` in `next.config.ts`. A project override takes precedence at build time. For other environments, set the matching RSA public PEM on the server.
+Keep the private key exclusively on the API. The proxy rotates a missing or nearly expired
+access cookie using the HttpOnly refresh cookie. FastAPI checks current status and admin
+role for every protected request. The overview combines its initial data with that check.
+The optional `SESSION_SECRET` setting supports local validation of legacy cookies during cutover.
 
-The Admin login is separate from the landing and dashboard login screens. It offers email and
-password only and submits to FastAPI's dedicated `POST /api/admin/login` through the same-origin
-BFF. FastAPI verifies the password, current account state, and admin role before issuing a
-time-limited `gathos_session` cookie. The browser then navigates directly to the requested Admin
-page, where the layout verifies the signed claim without another database round trip. Login no
-longer makes a duplicate browser-side check.
+Admin sign-in submits email and password through the same-origin BFF to
+`POST /api/admin/login`. FastAPI checks the password, active status and role before issuing
+the shared cookies. The layout verifies current access on navigation.
 
 Browser-side requests use the same-origin endpoint:
 

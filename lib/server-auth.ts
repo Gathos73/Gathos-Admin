@@ -101,8 +101,9 @@ export const getAdminAccess = cache(async (): Promise<AdminAccess> => {
   const token = (await cookies()).get(cookieName("gathos_session"))?.value;
   if (!token) return { status: "unauthenticated" };
   const secret = process.env.SESSION_SECRET;
-  const identity = secret ? verifySession(token, secret) : null;
-  if (secret && !identity) return { status: "unauthenticated" };
+  const checkSignature = secret || token.includes(".");
+  const identity = checkSignature ? verifySession(token, secret || "") : null;
+  if (checkSignature && !identity) return { status: "unauthenticated" };
   const cookieHeader = `${cookieName("gathos_session")}=${encodeURIComponent(token)}`;
 
   // Signed role claims can outlive logout, role changes or account suspension.
